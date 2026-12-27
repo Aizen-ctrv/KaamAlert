@@ -1,0 +1,1603 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KaamAlert — Opportunity Alerts for Informal Work</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes slideIn {
+      from { transform: translateY(-16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-slide-in { animation: slideIn 0.25s ease-out forwards; }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    .pulse-dot {
+      position: relative;
+    }
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: currentColor;
+      opacity: 0.45;
+      animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    @keyframes ping {
+      75%, 100% { transform: scale(2.1); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="bell-ring" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-slate-900 leading-tight text-base truncate">KaamAlert</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate hidden sm:block">Local informal work &amp; instant alerts</p>
+        </div>
+      </div>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" id="desktop-nav">
+        <button data-tab="feed" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="briefcase" class="w-4 h-4"></i> Work Feed
+        </button>
+        <button data-tab="alerts" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 relative">
+          <i data-lucide="zap" class="w-4 h-4"></i> Alerts
+          <span id="nav-alert-badge-desktop" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white leading-none">0</span>
+        </button>
+        <button data-tab="mywork" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="bookmark-check" class="w-4 h-4"></i> My Work
+        </button>
+        <button data-tab="post" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Post Work
+        </button>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="availability-toggle" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition" title="Toggle your availability for work alerts">
+          <span id="availability-dot" class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+          <span id="availability-text" class="hidden sm:inline">Available</span>
+        </button>
+        <button id="header-bell-btn" class="relative p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition" title="View opportunity alerts">
+          <i data-lucide="bell" class="w-5 h-5"></i>
+          <span id="header-bell-badge" class="hidden absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-24 md:pb-10">
+
+    <!-- FEED VIEW -->
+    <section id="view-feed" class="tab-view space-y-4">
+      <!-- Status Banner -->
+      <div class="bg-gradient-to-r from-brand-700 to-brand-800 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 text-brand-100 text-xs font-medium">
+            <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+            <span id="banner-status-label">Alert radar active</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight">Find fair, nearby informal work fast</h2>
+          <p id="banner-summary" class="text-xs sm:text-sm text-brand-100">Watching 3 trades within 10 km · min Rs. 800/day</p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button id="btn-simulate-alert" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> Simulate Alert
+          </button>
+          <button data-goto="alerts" class="bg-white/15 hover:bg-white/25 text-white font-medium text-xs sm:text-sm px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> Tune Alerts
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Sort -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="search-input" type="text" placeholder="Search tasks, areas, or skills (e.g., wiring, plumbing)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+        </div>
+        <div class="flex gap-2">
+          <select id="sort-select" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600">
+            <option value="urgent">Urgent first</option>
+            <option value="newest">Newest</option>
+            <option value="pay">Highest pay</option>
+            <option value="distance">Nearest first</option>
+          </select>
+          <button id="filter-match-btn" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="check-check" class="w-4 h-4"></i> Matched only
+          </button>
+        </div>
+      </div>
+
+      <!-- Trade Category Chips -->
+      <div id="category-chips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Results Count -->
+      <div class="flex items-center justify-between text-xs text-slate-500 px-0.5">
+        <span id="feed-count">0 opportunities</span>
+        <span id="active-filter-hint"></span>
+      </div>
+
+      <!-- Jobs Grid -->
+      <div id="jobs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- ALERTS VIEW -->
+    <section id="view-alerts" class="tab-view hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Opportunity Alerts</h2>
+          <p class="text-sm text-slate-500">Get notified immediately when matching local work is posted.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-simulate-alert-2" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="zap" class="w-4 h-4"></i> Test New Alert
+          </button>
+          <button id="btn-mark-all-read" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-xl transition">
+            Mark all read
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+        <!-- Alerts Inbox -->
+        <div class="lg:col-span-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-1.5">
+              <i data-lucide="inbox" class="w-4 h-4 text-brand-700"></i> Matched Notifications
+            </h3>
+            <span id="alerts-unread-label" class="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">0 unread</span>
+          </div>
+          <div id="alerts-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Alert Preferences -->
+        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-5 shadow-sm">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-semibold text-slate-900 text-sm">Alert Preferences</h3>
+              <p class="text-xs text-slate-500">Rules that trigger instant notifications</p>
+            </div>
+          </div>
+
+          <!-- Skills -->
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-slate-700 uppercase tracking-wide">My Skills / Trades</label>
+            <div id="pref-skills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Distance -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-medium">
+              <span class="text-slate-700">Max distance</span>
+              <span id="pref-distance-val" class="text-brand-700 font-semibold">10 km</span>
+            </div>
+            <input id="pref-distance" type="range" min="1" max="20" step="1" class="w-full accent-brand-700 cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>1 km</span><span>10 km</span><span>20 km</span>
+            </div>
+          </div>
+
+          <!-- Min Pay -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-medium">
+              <span class="text-slate-700">Minimum pay (Rs.)</span>
+              <span id="pref-pay-val" class="text-brand-700 font-semibold">Rs. 800</span>
+            </div>
+            <input id="pref-pay" type="range" min="400" max="2500" step="100" class="w-full accent-brand-700 cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Rs. 400</span><span>Rs. 1,500</span><span>Rs. 2,500</span>
+            </div>
+          </div>
+
+          <!-- Channels -->
+          <div class="space-y-2.5 pt-2 border-t border-slate-100">
+            <label class="text-xs font-semibold text-slate-700 uppercase tracking-wide">How to Notify Me</label>
+            <div id="pref-channels" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MY WORK VIEW -->
+    <section id="view-mywork" class="tab-view hidden space-y-5">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">My Work</h2>
+        <p class="text-sm text-slate-500">Track applications, saved gigs, and upcoming work.</p>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-xs text-slate-500 font-medium">Applied</div>
+          <div id="stat-applied" class="text-2xl font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-xs text-slate-500 font-medium">Saved</div>
+          <div id="stat-saved" class="text-2xl font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-xs text-slate-500 font-medium">Est. Value</div>
+          <div id="stat-value" class="text-xl sm:text-2xl font-bold text-brand-700 mt-0.5">Rs. 0</div>
+        </div>
+      </div>
+
+      <!-- Sub-tabs -->
+      <div class="flex gap-2 border-b border-slate-200">
+        <button data-subtab="applied" class="subtab-btn px-4 py-2 text-sm font-semibold border-b-2 transition">Applied Jobs</button>
+        <button data-subtab="saved" class="subtab-btn px-4 py-2 text-sm font-semibold border-b-2 transition">Saved Jobs</button>
+      </div>
+
+      <div id="mywork-list" class="space-y-3"></div>
+    </section>
+
+    <!-- POST WORK VIEW (Employer) -->
+    <section id="view-post" class="tab-view hidden space-y-5">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">Post Work &amp; Notify Workers</h2>
+        <p class="text-sm text-slate-500">Create a local opportunity—matching nearby workers receive an instant alert.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+        <form id="post-job-form" class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4 shadow-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Job Title *</label>
+              <input id="job-title" type="text" required placeholder="e.g., Fix kitchen sink leak" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Trade / Category *</label>
+              <select id="job-trade" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"></select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Area / Neighborhood *</label>
+              <input id="job-location" type="text" required placeholder="e.g., Main Bazaar, Ward 4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pay Amount (Rs.) *</label>
+              <input id="job-pay" type="number" min="200" step="50" required value="1200" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pay Type</label>
+              <select id="job-pay-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600">
+                <option value="day">Per day</option>
+                <option value="task">Fixed task</option>
+                <option value="hour">Per hour</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">When is work needed? *</label>
+              <input id="job-timing" type="text" required placeholder="e.g., Today, 3:00 PM" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Employer / Contact Name</label>
+              <input id="job-employer" type="text" placeholder="e.g., Sita Grocery Store" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Distance (km estimate)</label>
+              <input id="job-distance" type="number" min="0.5" max="20" step="0.5" value="2.5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Workers Needed</label>
+              <input id="job-workers" type="number" min="1" max="20" value="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Short Description *</label>
+              <textarea id="job-desc" rows="3" required placeholder="Describe the task, tools provided, and meal/transport details..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 resize-none"></textarea>
+            </div>
+
+            <div class="sm:col-span-2 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+              <div class="flex items-center gap-2">
+                <i data-lucide="flame" class="w-4 h-4 text-amber-600"></i>
+                <div>
+                  <p class="text-xs font-semibold text-amber-900">Mark as urgent</p>
+                  <p class="text-[11px] text-amber-700">Prioritize in feeds and send immediate SMS/push alerts</p>
+                </div>
+              </div>
+              <input id="job-urgent" type="checkbox" class="w-4 h-4 accent-amber-600 cursor-pointer" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="send" class="w-4 h-4"></i> Publish &amp; Send Alerts
+          </button>
+        </form>
+
+        <!-- Employer's Live Posts -->
+        <div class="lg:col-span-2 space-y-3">
+          <div class="bg-brand-50 border border-brand-200 rounded-2xl p-4 space-y-1.5">
+            <h3 class="font-semibold text-brand-900 text-sm flex items-center gap-1.5">
+              <i data-lucide="info" class="w-4 h-4 text-brand-700"></i> How alert matching works
+            </h3>
+            <p class="text-xs text-brand-800 leading-relaxed">
+              When you publish work, KaamAlert instantly checks every worker's trade skills, max distance, and minimum pay threshold. If it matches your current worker profile, an alert pops up right away!
+            </p>
+          </div>
+
+          <div class="space-y-2.5">
+            <h3 class="font-semibold text-slate-800 text-sm">Recently Posted by You</h3>
+            <div id="employer-posts-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 flex items-center justify-around px-2 py-1.5">
+    <button data-tab="feed" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition">
+      <i data-lucide="briefcase" class="w-5 h-5"></i>
+      <span>Feed</span>
+    </button>
+    <button data-tab="alerts" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition relative">
+      <i data-lucide="zap" class="w-5 h-5"></i>
+      <span>Alerts</span>
+      <span id="nav-alert-badge-mobile" class="hidden absolute top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+    </button>
+    <button data-tab="mywork" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition">
+      <i data-lucide="bookmark-check" class="w-5 h-5"></i>
+      <span>My Work</span>
+    </button>
+    <button data-tab="post" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium transition">
+      <i data-lucide="plus-circle" class="w-5 h-5"></i>
+      <span>Post</span>
+    </button>
+  </nav>
+
+  <!-- Job Detail & Quick Apply Modal -->
+  <div id="job-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]">
+    <div id="job-modal-panel" class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fade-in"></div>
+  </div>
+
+  <script>
+    const TRADES = [
+      'Electrical',
+      'Plumbing',
+      'Masonry',
+      'Carpentry',
+      'Farm Help',
+      'Cleaning',
+      'Tailoring',
+      'Delivery'
+    ];
+
+    const TRADE_COLORS = {
+      'Electrical': 'bg-amber-50 text-amber-800 border-amber-200',
+      'Plumbing': 'bg-sky-50 text-sky-800 border-sky-200',
+      'Masonry': 'bg-orange-50 text-orange-800 border-orange-200',
+      'Carpentry': 'bg-yellow-50 text-yellow-800 border-yellow-200',
+      'Farm Help': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      'Cleaning': 'bg-purple-50 text-purple-800 border-purple-200',
+      'Tailoring': 'bg-pink-50 text-pink-800 border-pink-200',
+      'Delivery': 'bg-indigo-50 text-indigo-800 border-indigo-200'
+    };
+
+    const INITIAL_JOBS = [
+      {
+        id: 'j1',
+        title: 'Home wiring inspection & socket replacement',
+        trade: 'Electrical',
+        pay: 1500,
+        payType: 'day',
+        location: 'Hulak Tole, Ward 5',
+        distance: 1.4,
+        timing: 'Today, 4:00 PM',
+        workers: 1,
+        urgent: true,
+        verified: true,
+        employer: 'Ramesh Shrestha',
+        rating: 4.8,
+        postedMinutesAgo: 12,
+        description: 'Need an experienced electrician to check two tripped breakers and replace four wall sockets. Parts are already purchased; bring basic insulated tools.',
+        tags: ['Tools needed', 'Same-day pay'],
+        isUserPosted: false
+      },
+      {
+        id: 'j2',
+        title: 'Fix bathroom tap & overhead tank valve',
+        trade: 'Plumbing',
+        pay: 1000,
+        payType: 'task',
+        location: 'Bich Bazaar, Ward 3',
+        distance: 2.1,
+        timing: 'Tomorrow, 8:00 AM',
+        workers: 1,
+        urgent: true,
+        verified: true,
+        employer: 'Sunrise Guest House',
+        rating: 4.9,
+        postedMinutesAgo: 28,
+        description: 'Small leak under the sink and a loose float valve in the rooftop tank. Estimated 2–3 hours of work. Tea and cash payment immediately after completion.',
+        tags: ['Cash on completion', '2–3 hrs'],
+        isUserPosted: false
+      },
+      {
+        id: 'j3',
+        title: 'Brick boundary wall repair (2 days)',
+        trade: 'Masonry',
+        pay: 1400,
+        payType: 'day',
+        location: 'Sirwani Road, Ward 7',
+        distance: 3.8,
+        timing: 'Mon–Tue, 7:30 AM',
+        workers: 2,
+        urgent: false,
+        verified: true,
+        employer: 'Koshi Builders',
+        rating: 4.6,
+        postedMinutesAgo: 65,
+        description: 'Re-laying about 15 feet of garden boundary wall damaged by runoff. Cement, sand, and helper are already on site. Lunch provided.',
+        tags: ['Lunch included', '2 days'],
+        isUserPosted: false
+      },
+      {
+        id: 'j4',
+        title: 'Seasonal vegetable harvest & packing',
+        trade: 'Farm Help',
+        pay: 900,
+        payType: 'day',
+        location: 'Patle Farm Area',
+        distance: 6.2,
+        timing: 'Tomorrow, 6:30 AM',
+        workers: 4,
+        urgent: false,
+        verified: true,
+        employer: 'Green Hills Co-op',
+        rating: 4.7,
+        postedMinutesAgo: 95,
+        description: 'Early morning harvest of cabbage and tomatoes plus crate loading. Pickup van leaves from main bus park at 6:00 AM sharp.',
+        tags: ['Transport provided', 'Morning shift'],
+        isUserPosted: false
+      },
+      {
+        id: 'j5',
+        title: 'Post-renovation shop deep cleaning',
+        trade: 'Cleaning',
+        pay: 1100,
+        payType: 'task',
+        location: 'Bus Park Chowk',
+        distance: 0.9,
+        timing: 'Today, 2:00 PM',
+        workers: 2,
+        urgent: true,
+        verified: false,
+        employer: 'Himalayan Mart',
+        rating: 4.5,
+        postedMinutesAgo: 18,
+        description: 'Sweeping dust, wiping shelves, and mopping floors before opening day. All brooms, buckets, and detergent supplied.',
+        tags: ['Supplies provided', 'Immediate start'],
+        isUserPosted: false
+      },
+      {
+        id: 'j6',
+        title: 'Repair wooden window frame & hinges',
+        trade: 'Carpentry',
+        pay: 1300,
+        payType: 'day',
+        location: 'Tallo Kopche, Ward 6',
+        distance: 2.7,
+        timing: 'Tomorrow, 9:30 AM',
+        workers: 1,
+        urgent: false,
+        verified: true,
+        employer: 'Maya Gurung',
+        rating: 4.9,
+        postedMinutesAgo: 140,
+        description: 'Two wooden windows are swelling and sticking slightly; need planing and fresh hinges fitted. Wood screws supplied.',
+        tags: ['Hand tools needed', 'Flexible end time'],
+        isUserPosted: false
+      },
+      {
+        id: 'j7',
+        title: 'Local market parcel & grain delivery',
+        trade: 'Delivery',
+        pay: 850,
+        payType: 'day',
+        location: 'Kagate to Bazaar',
+        distance: 4.5,
+        timing: 'Tomorrow, 10:00 AM',
+        workers: 1,
+        urgent: false,
+        verified: true,
+        employer: 'Bazaar Agro Supply',
+        rating: 4.4,
+        postedMinutesAgo: 180,
+        description: 'Assist with loading and delivering 6 small orders around town. Fuel reimbursed separately if using your own motorbike.',
+        tags: ['Fuel reimbursed', 'Part-time'],
+        isUserPosted: false
+      },
+      {
+        id: 'j8',
+        title: 'Uniform alterations (12 shirts)',
+        trade: 'Tailoring',
+        pay: 1200,
+        payType: 'task',
+        location: 'Madhan Chowk, Ward 4',
+        distance: 1.8,
+        timing: 'Within 2 days',
+        workers: 1,
+        urgent: false,
+        verified: true,
+        employer: 'Everest Academy',
+        rating: 4.8,
+        postedMinutesAgo: 210,
+        description: 'Hemming sleeves and minor waist fitting for 12 school shirts. Can be picked up and completed at your own shop or home machine.',
+        tags: ['Work from home', 'Flexible'],
+        isUserPosted: false
+      }
+    ];
+
+    const SIMULATED_POOL = [
+      {
+        title: 'Emergency inverter battery wiring check',
+        trade: 'Electrical',
+        pay: 1600,
+        payType: 'task',
+        location: 'Bazaar Road, Ward 4',
+        distance: 1.2,
+        timing: 'Right now',
+        workers: 1,
+        urgent: true,
+        verified: true,
+        employer: 'City Pharmacy',
+        rating: 4.9,
+        description: 'Backup inverter stopped charging after a power surge. Need quick diagnosis and cable terminal tightening.'
+      },
+      {
+        title: 'Unblock kitchen drain & replace pipe elbow',
+        trade: 'Plumbing',
+        pay: 1150,
+        payType: 'task',
+        location: 'Tallo Bazaar, Ward 5',
+        distance: 2.0,
+        timing: 'Today, 5:30 PM',
+        workers: 1,
+        urgent: true,
+        verified: true,
+        employer: 'Hotel Pineview',
+        rating: 4.7,
+        description: 'Kitchen drain backing up during dinner prep. Replacement PVC elbow is ready on site.'
+      },
+      {
+        title: 'Plaster exterior porch step & patch crack',
+        trade: 'Masonry',
+        pay: 1550,
+        payType: 'day',
+        location: 'Kopche Road, Ward 6',
+        distance: 3.1,
+        timing: 'Tomorrow, 7:00 AM',
+        workers: 1,
+        urgent: false,
+        verified: true,
+        employer: 'Nabin Rai',
+        rating: 4.8,
+        description: 'Smooth plastering on a 4-step entryway plus sealing hairline wall cracks before painting.'
+      },
+      {
+        title: 'Build sturdy wooden storage shelf',
+        trade: 'Carpentry',
+        pay: 1700,
+        payType: 'task',
+        location: 'Main Chowk, Ward 3',
+        distance: 1.6,
+        timing: 'Tomorrow, 9:00 AM',
+        workers: 1,
+        urgent: false,
+        verified: true,
+        employer: 'Asha Tailors',
+        rating: 4.9,
+        description: 'Simple 3-tier pinewood shelf for fabric rolls. Timber already delivered to the shop.'
+      }
+    ];
+
+    const STORAGE_KEY = 'kaamalert_state_v1';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        available: true,
+        activeTab: 'feed',
+        activeSubtab: 'applied',
+        selectedTrade: 'All',
+        searchQuery: '',
+        sortBy: 'urgent',
+        matchedOnly: false,
+        preferences: {
+          skills: ['Electrical', 'Plumbing', 'Masonry'],
+          maxDistance: 10,
+          minPay: 800,
+          channels: {
+            push: true,
+            sms: true,
+            whatsapp: false,
+            voice: false
+          }
+        },
+        jobs: INITIAL_JOBS,
+        savedIds: ['j2'],
+        applications: [
+          {
+            jobId: 'j1',
+            status: 'Pending',
+            note: 'Available with insulated tools and can arrive within 30 minutes.',
+            appliedAt: '10m ago'
+          }
+        ],
+        alerts: [
+          {
+            id: 'a1',
+            jobId: 'j1',
+            title: 'Urgent Electrical match nearby',
+            message: 'Home wiring inspection & socket replacement · Rs. 1,500/day · 1.4 km away',
+            reason: 'Matched: Electrical · Within 10 km · Above Rs. 800',
+            time: '12m ago',
+            read: false
+          },
+          {
+            id: 'a2',
+            jobId: 'j2',
+            title: 'New Plumbing task posted',
+            message: 'Fix bathroom tap & overhead tank valve · Rs. 1,000/task · 2.1 km away',
+            reason: 'Matched: Plumbing · Within 10 km · Above Rs. 800',
+            time: '28m ago',
+            read: false
+          }
+        ],
+        simIndex: 0
+      };
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatRs(num) {
+      return 'Rs. ' + Number(num || 0).toLocaleString('en-IN');
+    }
+
+    function isJobMatch(job) {
+      const p = state.preferences;
+      const skillOk = p.skills.includes(job.trade);
+      const distOk = job.distance <= p.maxDistance;
+      const payOk = job.pay >= p.minPay;
+      return skillOk && distOk && payOk;
+    }
+
+    function formatRelativeTime(mins) {
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      return `${hrs}h ago`;
+    }
+
+    function showToast(title, body, type = 'alert', onClick = null) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const borderClass = type === 'alert'
+        ? 'border-amber-300 bg-white'
+        : type === 'success'
+        ? 'border-emerald-300 bg-white'
+        : 'border-slate-200 bg-white';
+      const iconBg = type === 'alert'
+        ? 'bg-amber-100 text-amber-700'
+        : type === 'success'
+        ? 'bg-emerald-100 text-emerald-700'
+        : 'bg-brand-100 text-brand-700';
+      const iconName = type === 'alert' ? 'bell-ring' : type === 'success' ? 'check-circle-2' : 'info';
+
+      el.className = `pointer-events-auto border ${borderClass} rounded-2xl shadow-lg p-3.5 flex items-start gap-3 animate-slide-in ${onClick ? 'cursor-pointer hover:bg-slate-50' : ''}`;
+      el.innerHTML = `
+        <div class="w-8 h-8 rounded-xl ${iconBg} flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="${iconName}" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-bold text-slate-900">${escapeHtml(title)}</div>
+          <div class="text-xs text-slate-600 mt-0.5 leading-snug">${escapeHtml(body)}</div>
+        </div>
+        <button class="toast-close text-slate-400 hover:text-slate-600 p-0.5" aria-label="Close">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+
+      if (onClick) {
+        el.addEventListener('click', (e) => {
+          if (!e.target.closest('.toast-close')) {
+            onClick();
+            el.remove();
+          }
+        });
+      }
+      el.querySelector('.toast-close').addEventListener('click', () => el.remove());
+
+      container.appendChild(el);
+      lucide.createIcons({ root: el });
+      setTimeout(() => {
+        if (el.isConnected) {
+          el.style.transition = 'opacity 0.25s ease';
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 250);
+        }
+      }, 4800);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderHeaderAndNav() {
+      const unread = state.alerts.filter(a => !a.read).length;
+
+      // Badges
+      ['header-bell-badge', 'nav-alert-badge-desktop', 'nav-alert-badge-mobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (unread > 0) {
+          el.textContent = unread;
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+
+      // Availability button
+      const availBtn = document.getElementById('availability-toggle');
+      const availDot = document.getElementById('availability-dot');
+      const availText = document.getElementById('availability-text');
+      if (state.available) {
+        availBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-800 transition hover:bg-emerald-100';
+        availDot.className = 'w-2 h-2 rounded-full bg-emerald-500 pulse-dot';
+        availText.textContent = 'Available';
+      } else {
+        availBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 transition hover:bg-slate-200';
+        availDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        availText.textContent = 'Paused';
+      }
+
+      // Tabs visibility
+      document.querySelectorAll('.tab-view').forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `view-${state.activeTab}`);
+      });
+
+      // Desktop nav styles
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-white text-brand-700 shadow-sm transition flex items-center gap-1.5 relative'
+          : 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 relative';
+      });
+
+      // Mobile nav styles
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-semibold text-brand-700 bg-brand-50 transition relative'
+          : 'mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[11px] font-medium text-slate-500 transition relative';
+      });
+    }
+
+    function renderFeed() {
+      // Banner
+      const p = state.preferences;
+      document.getElementById('banner-status-label').textContent = state.available
+        ? 'Alert radar active'
+        : 'Alerts paused';
+      document.getElementById('banner-summary').textContent =
+        `Watching ${p.skills.length} ${p.skills.length === 1 ? 'trade' : 'trades'} within ${p.maxDistance} km · min ${formatRs(p.minPay)}`;
+
+      // Category chips
+      const chipsWrap = document.getElementById('category-chips');
+      const allCats = ['All', ...TRADES];
+      chipsWrap.innerHTML = allCats.map(cat => {
+        const active = state.selectedTrade === cat;
+        const isWatched = cat !== 'All' && p.skills.includes(cat);
+        return `
+          <button data-trade="${escapeHtml(cat)}" class="trade-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1 ${
+            active
+              ? 'bg-brand-700 text-white border-brand-700 shadow-sm'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-brand-300'
+          }">
+            ${isWatched && !active ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : ''}
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+
+      chipsWrap.querySelectorAll('.trade-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedTrade = btn.dataset.trade;
+          renderFeed();
+          lucide.createIcons({ root: chipsWrap });
+        });
+      });
+
+      // Match filter btn
+      const matchBtn = document.getElementById('filter-match-btn');
+      matchBtn.className = state.matchedOnly
+        ? 'px-3 py-2.5 rounded-xl bg-brand-700 border border-brand-700 text-sm font-medium text-white transition flex items-center gap-1.5 whitespace-nowrap shadow-sm'
+        : 'px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 whitespace-nowrap';
+
+      // Filter & sort jobs
+      const q = state.searchQuery.trim().toLowerCase();
+      let list = state.jobs.filter(j => {
+        if (state.selectedTrade !== 'All' && j.trade !== state.selectedTrade) return false;
+        if (state.matchedOnly && !isJobMatch(j)) return false;
+        if (q) {
+          const hay = `${j.title} ${j.trade} ${j.location} ${j.employer} ${j.description}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (state.sortBy === 'urgent') {
+        list.sort((a, b) => (b.urgent - a.urgent) || (a.postedMinutesAgo - b.postedMinutesAgo));
+      } else if (state.sortBy === 'newest') {
+        list.sort((a, b) => a.postedMinutesAgo - b.postedMinutesAgo);
+      } else if (state.sortBy === 'pay') {
+        list.sort((a, b) => b.pay - a.pay);
+      } else if (state.sortBy === 'distance') {
+        list.sort((a, b) => a.distance - b.distance);
+      }
+
+      document.getElementById('feed-count').textContent = `${list.length} ${list.length === 1 ? 'opportunity' : 'opportunities'} available`;
+      document.getElementById('active-filter-hint').textContent = state.matchedOnly ? 'Filtered to your alert rules' : 'Yellow dot = watched skill';
+
+      const grid = document.getElementById('jobs-grid');
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="md:col-span-2 bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <i data-lucide="search-x" class="w-5 h-5"></i>
+            </div>
+            <p class="font-semibold text-slate-800 text-sm">No matching opportunities right now</p>
+            <p class="text-xs text-slate-500">Try clearing filters, expanding your alert distance, or click Simulate Alert.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(job => renderJobCard(job)).join('');
+      bindJobCardEvents(grid);
+    }
+
+    function renderJobCard(job) {
+      const saved = state.savedIds.includes(job.id);
+      const app = state.applications.find(a => a.jobId === job.id);
+      const matched = isJobMatch(job);
+      const badgeCls = TRADE_COLORS[job.trade] || 'bg-slate-100 text-slate-700 border-slate-200';
+
+      return `
+        <article class="bg-white border ${job.urgent ? 'border-amber-200' : 'border-slate-200'} rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm hover:shadow-md hover:border-brand-300 transition">
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full border ${badgeCls}">${escapeHtml(job.trade)}</span>
+                ${job.urgent ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500 text-white flex items-center gap-0.5"><i data-lucide="flame" class="w-3 h-3"></i> Urgent</span>` : ''}
+                ${matched ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-brand-50 text-brand-700 border border-brand-200 flex items-center gap-0.5"><i data-lucide="zap" class="w-3 h-3"></i> Match</span>` : ''}
+              </div>
+              <button data-save-id="${escapeHtml(job.id)}" class="save-btn p-1.5 rounded-lg ${saved ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'} transition" title="${saved ? 'Remove bookmark' : 'Save job'}">
+                <i data-lucide="bookmark" class="w-4 h-4 ${saved ? 'fill-current' : ''}"></i>
+              </button>
+            </div>
+
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHtml(job.title)}</h3>
+              <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(job.description)}</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-xs text-slate-600 pt-0.5">
+              <div class="flex items-center gap-1.5 font-semibold text-brand-800">
+                <i data-lucide="banknote" class="w-3.5 h-3.5 text-brand-600"></i>
+                <span>${formatRs(job.pay)} <span class="font-normal text-slate-500">/${escapeHtml(job.payType)}</span></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                <span class="truncate">${job.distance} km · ${escapeHtml(job.location.split(',')[0])}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                <span class="truncate">${escapeHtml(job.timing)}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 ${job.verified ? 'text-emerald-600' : 'text-slate-400'} shrink-0"></i>
+                <span class="truncate">${escapeHtml(job.employer)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 gap-2">
+            <span class="text-[11px] text-slate-400">${formatRelativeTime(job.postedMinutesAgo)} · ${job.workers} ${job.workers === 1 ? 'worker' : 'workers'}</span>
+            <button data-open-job="${escapeHtml(job.id)}" class="open-job-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+              app
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                : 'bg-brand-700 text-white hover:bg-brand-800'
+            }">
+              ${app ? '<i data-lucide="check" class="w-3.5 h-3.5"></i> Applied' : 'View &amp; Apply'}
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindJobCardEvents(container) {
+      container.querySelectorAll('.save-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSaveJob(btn.dataset.saveId);
+        });
+      });
+      container.querySelectorAll('.open-job-btn').forEach(btn => {
+        btn.addEventListener('click', () => openJobModal(btn.dataset.openJob));
+      });
+    }
+
+    function toggleSaveJob(jobId) {
+      const idx = state.savedIds.indexOf(jobId);
+      if (idx >= 0) {
+        state.savedIds.splice(idx, 1);
+        showToast('Bookmark removed', 'Job removed from your saved list.', 'info');
+      } else {
+        state.savedIds.push(jobId);
+        showToast('Job saved', 'You can find it anytime under My Work.', 'success');
+      }
+      saveState();
+      renderAll();
+    }
+
+    function renderAlerts() {
+      const unreadCount = state.alerts.filter(a => !a.read).length;
+      const unreadLabel = document.getElementById('alerts-unread-label');
+      unreadLabel.textContent = `${unreadCount} unread`;
+      unreadLabel.className = unreadCount > 0
+        ? 'text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full'
+        : 'text-xs font-medium text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full';
+
+      const listEl = document.getElementById('alerts-list');
+      if (state.alerts.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+            <i data-lucide="bell-off" class="w-6 h-6 text-slate-400 mx-auto"></i>
+            <p class="font-semibold text-slate-700 text-sm">No alerts yet</p>
+            <p class="text-xs text-slate-500">New opportunities matching your skills will show up here.</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = state.alerts.map(a => {
+          const jobExists = state.jobs.some(j => j.id === a.jobId);
+          return `
+            <div class="bg-white border ${a.read ? 'border-slate-200' : 'border-amber-300 bg-amber-50/30'} rounded-2xl p-4 space-y-2 transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-xl ${a.read ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-700'} flex items-center justify-center shrink-0">
+                    <i data-lucide="${a.read ? 'bell' : 'bell-ring'}" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <h4 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(a.title)}</h4>
+                      ${!a.read ? '<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>' : ''}
+                    </div>
+                    <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(a.message)}</p>
+                    <p class="text-[11px] font-medium text-brand-700 mt-1">${escapeHtml(a.reason)}</p>
+                  </div>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(a.time)}</span>
+              </div>
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button data-dismiss-alert="${escapeHtml(a.id)}" class="dismiss-alert-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 transition">Dismiss</button>
+                ${jobExists ? `<button data-alert-job="${escapeHtml(a.jobId)}" data-alert-id="${escapeHtml(a.id)}" class="open-alert-job-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-700 text-white hover:bg-brand-800 transition">Open Opportunity</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.dismiss-alert-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.alerts = state.alerts.filter(a => a.id !== btn.dataset.dismissAlert);
+            saveState();
+            renderAll();
+          });
+        });
+
+        listEl.querySelectorAll('.open-alert-job-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const alert = state.alerts.find(a => a.id === btn.dataset.alertId);
+            if (alert) alert.read = true;
+            saveState();
+            renderAll();
+            openJobModal(btn.dataset.alertJob);
+          });
+        });
+      }
+
+      // Preferences: Skills
+      const skillsEl = document.getElementById('pref-skills');
+      skillsEl.innerHTML = TRADES.map(trade => {
+        const active = state.preferences.skills.includes(trade);
+        return `
+          <button data-pref-skill="${escapeHtml(trade)}" class="pref-skill-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1 ${
+            active
+              ? 'bg-brand-700 text-white border-brand-700'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-brand-300'
+          }">
+            ${active ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+            ${escapeHtml(trade)}
+          </button>
+        `;
+      }).join('');
+
+      skillsEl.querySelectorAll('.pref-skill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = btn.dataset.prefSkill;
+          const idx = state.preferences.skills.indexOf(s);
+          if (idx >= 0) state.preferences.skills.splice(idx, 1);
+          else state.preferences.skills.push(s);
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Sliders
+      const distSlider = document.getElementById('pref-distance');
+      distSlider.value = state.preferences.maxDistance;
+      document.getElementById('pref-distance-val').textContent = `${state.preferences.maxDistance} km`;
+
+      const paySlider = document.getElementById('pref-pay');
+      paySlider.value = state.preferences.minPay;
+      document.getElementById('pref-pay-val').textContent = formatRs(state.preferences.minPay);
+
+      // Channels
+      const channelsMeta = [
+        { key: 'push', label: 'In-app push alert', sub: 'Instant banner on phone', icon: 'smartphone' },
+        { key: 'sms', label: 'SMS fallback', sub: 'Works without mobile data', icon: 'message-square' },
+        { key: 'whatsapp', label: 'WhatsApp alert', sub: 'Rich details & map pin', icon: 'message-circle' },
+        { key: 'voice', label: 'Voice call summary', sub: 'Helpful for low-literacy access', icon: 'phone-call' }
+      ];
+      const chWrap = document.getElementById('pref-channels');
+      chWrap.innerHTML = channelsMeta.map(ch => {
+        const checked = !!state.preferences.channels[ch.key];
+        return `
+          <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${checked ? 'border-brand-200 bg-brand-50/40' : 'border-slate-200 bg-white'} cursor-pointer transition">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="${ch.icon}" class="w-4 h-4 ${checked ? 'text-brand-700' : 'text-slate-400'}"></i>
+              <div>
+                <div class="text-xs font-semibold text-slate-800">${escapeHtml(ch.label)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(ch.sub)}</div>
+              </div>
+            </div>
+            <input type="checkbox" data-channel="${ch.key}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-brand-700 cursor-pointer" />
+          </label>
+        `;
+      }).join('');
+
+      chWrap.querySelectorAll('input[data-channel]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.preferences.channels[inp.dataset.channel] = inp.checked;
+          saveState();
+          renderAlerts();
+          lucide.createIcons({ root: chWrap });
+        });
+      });
+    }
+
+    function renderMyWork() {
+      const appliedJobs = state.applications
+        .map(app => ({ app, job: state.jobs.find(j => j.id === app.jobId) }))
+        .filter(x => x.job);
+      const savedJobs = state.savedIds
+        .map(id => state.jobs.find(j => j.id === id))
+        .filter(Boolean);
+
+      const estValue = appliedJobs.reduce((sum, x) => sum + Number(x.job.pay || 0), 0);
+      document.getElementById('stat-applied').textContent = appliedJobs.length;
+      document.getElementById('stat-saved').textContent = savedJobs.length;
+      document.getElementById('stat-value').textContent = formatRs(estValue);
+
+      document.querySelectorAll('.subtab-btn').forEach(btn => {
+        const active = btn.dataset.subtab === state.activeSubtab;
+        btn.className = active
+          ? 'subtab-btn px-4 py-2 text-sm font-semibold border-b-2 border-brand-700 text-brand-700 transition'
+          : 'subtab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+      });
+
+      const listEl = document.getElementById('mywork-list');
+      if (state.activeSubtab === 'applied') {
+        if (appliedJobs.length === 0) {
+          listEl.innerHTML = `
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+              <i data-lucide="send" class="w-6 h-6 text-slate-400 mx-auto"></i>
+              <p class="font-semibold text-slate-700 text-sm">No applications yet</p>
+              <p class="text-xs text-slate-500">Tap any job in the Feed or Alerts tab to apply with one click.</p>
+            </div>
+          `;
+          return;
+        }
+        listEl.innerHTML = appliedJobs.map(({ app, job }) => `
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(job.title)}</h3>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">${escapeHtml(app.status)}</span>
+              </div>
+              <p class="text-xs text-slate-500">${formatRs(job.pay)}/${escapeHtml(job.payType)} · ${escapeHtml(job.location)} · ${escapeHtml(job.timing)}</p>
+              ${app.note ? `<p class="text-xs text-slate-600 italic">"${escapeHtml(app.note)}"</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button data-withdraw="${escapeHtml(job.id)}" class="withdraw-btn px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">Withdraw</button>
+              <button data-open-job="${escapeHtml(job.id)}" class="open-job-btn px-3 py-1.5 rounded-xl bg-brand-700 text-white text-xs font-semibold hover:bg-brand-800 transition">Details</button>
+            </div>
+          </div>
+        `).join('');
+        listEl.querySelectorAll('.withdraw-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.applications = state.applications.filter(a => a.jobId !== btn.dataset.withdraw);
+            saveState();
+            showToast('Application withdrawn', 'You can re-apply anytime if the job is still open.', 'info');
+            renderAll();
+          });
+        });
+        listEl.querySelectorAll('.open-job-btn').forEach(btn => {
+          btn.addEventListener('click', () => openJobModal(btn.dataset.openJob));
+        });
+      } else {
+        if (savedJobs.length === 0) {
+          listEl.innerHTML = `
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-2">
+              <i data-lucide="bookmark" class="w-6 h-6 text-slate-400 mx-auto"></i>
+              <p class="font-semibold text-slate-700 text-sm">No saved jobs</p>
+              <p class="text-xs text-slate-500">Bookmark jobs you want to check back on later.</p>
+            </div>
+          `;
+          return;
+        }
+        listEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${savedJobs.map(j => renderJobCard(j)).join('')}</div>`;
+        bindJobCardEvents(listEl);
+      }
+    }
+
+    function renderPostWork() {
+      const select = document.getElementById('job-trade');
+      if (!select.options.length) {
+        select.innerHTML = TRADES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+      }
+      const list = state.jobs.filter(j => j.isUserPosted);
+      const wrap = document.getElementById('employer-posts-list');
+      if (list.length === 0) {
+        wrap.innerHTML = `
+          <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs text-slate-500">
+            Jobs you publish will appear here with instant alert match status.
+          </div>
+        `;
+        return;
+      }
+      wrap.innerHTML = list.map(j => {
+        const matched = isJobMatch(j);
+        const applied = state.applications.some(a => a.jobId === j.id);
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="font-bold text-slate-900 text-xs sm:text-sm">${escapeHtml(j.title)}</h4>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full ${matched ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                ${matched ? 'Alert Sent' : 'Outside prefs'}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500">${escapeHtml(j.trade)} · ${formatRs(j.pay)}/${escapeHtml(j.payType)} · ${escapeHtml(j.location)}</p>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-400">${applied ? '1 applicant' : '0 applicants yet'}</span>
+              <button data-remove-post="${escapeHtml(j.id)}" class="remove-post-btn text-[11px] text-rose-600 hover:underline font-medium">Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('.remove-post-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.removePost;
+          state.jobs = state.jobs.filter(j => j.id !== id);
+          state.alerts = state.alerts.filter(a => a.jobId !== id);
+          state.savedIds = state.savedIds.filter(s => s !== id);
+          state.applications = state.applications.filter(a => a.jobId !== id);
+          saveState();
+          renderAll();
+        });
+      });
+    }
+
+    function openJobModal(jobId) {
+      const job = state.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const app = state.applications.find(a => a.jobId === job.id);
+      const saved = state.savedIds.includes(job.id);
+      const matched = isJobMatch(job);
+      const badgeCls = TRADE_COLORS[job.trade] || 'bg-slate-100 text-slate-700 border-slate-200';
+
+      const modal = document.getElementById('job-modal');
+      const panel = document.getElementById('job-modal-panel');
+      panel.innerHTML = `
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border ${badgeCls}">${escapeHtml(job.trade)}</span>
+              ${job.urgent ? '<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500 text-white">Urgent</span>' : ''}
+              ${matched ? '<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-brand-50 text-brand-700 border border-brand-200">Matches your alerts</span>' : ''}
+            </div>
+            <button id="modal-close-btn" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 leading-snug">${escapeHtml(job.title)}</h2>
+            <div class="flex items-center gap-2 text-xs text-slate-500 mt-1">
+              <span class="font-medium text-slate-700">${escapeHtml(job.employer)}</span>
+              ${job.verified ? '<span class="inline-flex items-center gap-0.5 text-emerald-700 font-medium"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Verified</span>' : ''}
+              <span>· ★ ${job.rating || '4.7'}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 bg-slate-50 rounded-xl p-3.5 text-xs">
+            <div>
+              <span class="text-slate-400 block">Pay rate</span>
+              <span class="font-bold text-brand-800 text-sm">${formatRs(job.pay)} / ${escapeHtml(job.payType)}</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Timing</span>
+              <span class="font-semibold text-slate-800">${escapeHtml(job.timing)}</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Location</span>
+              <span class="font-semibold text-slate-800">${escapeHtml(job.location)} (${job.distance} km)</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Workers needed</span>
+              <span class="font-semibold text-slate-800">${job.workers} ${job.workers === 1 ? 'person' : 'people'}</span>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">Work Details</h4>
+            <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(job.description)}</p>
+          </div>
+
+          ${app ? `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center gap-1.5 text-emerald-800 font-semibold text-xs">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Application sent (${escapeHtml(app.status)})
+              </div>
+              <p class="text-xs text-emerald-700">${app.note ? escapeHtml(app.note) : 'No extra note included.'}</p>
+            </div>
+          ` : `
+            <div class="space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">Quick message to employer (optional)</label>
+              <textarea id="apply-note" rows="2" placeholder="e.g., I have my own tools and can reach by 2 PM." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 resize-none"></textarea>
+            </div>
+          `}
+
+          <div class="flex gap-2.5 pt-1">
+            <button id="modal-save-btn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5">
+              <i data-lucide="bookmark" class="w-4 h-4 ${saved ? 'fill-amber-500 text-amber-500' : ''}"></i> ${saved ? 'Saved' : 'Save'}
+            </button>
+            ${app ? `
+              <button id="modal-done-btn" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-2.5 rounded-xl transition">Close</button>
+            ` : `
+              <button id="modal-apply-btn" class="flex-1 bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="send" class="w-4 h-4"></i> Apply Now
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons({ root: panel });
+
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('modal-close-btn').addEventListener('click', close);
+      const doneBtn = document.getElementById('modal-done-btn');
+      if (doneBtn) doneBtn.addEventListener('click', close);
+
+      document.getElementById('modal-save-btn').addEventListener('click', () => {
+        toggleSaveJob(job.id);
+        openJobModal(job.id);
+      });
+
+      const applyBtn = document.getElementById('modal-apply-btn');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', () => {
+          const note = (document.getElementById('apply-note').value || '').trim();
+          state.applications.unshift({
+            jobId: job.id,
+            status: 'Pending',
+            note,
+            appliedAt: 'Just now'
+          });
+          saveState();
+          close();
+          showToast('Application sent!', `We notified ${job.employer} that you are ready to work.`, 'success');
+          renderAll();
+        });
+      }
+    }
+
+    function triggerAlertForJob(job) {
+      if (!state.available) return false;
+      if (!isJobMatch(job)) return false;
+
+      const reason = `Matched: ${job.trade} · ${job.distance} km (≤${state.preferences.maxDistance} km) · ${formatRs(job.pay)}`;
+      const newAlert = {
+        id: 'a_' + Date.now(),
+        jobId: job.id,
+        title: job.urgent ? `Urgent ${job.trade} opportunity!` : `New ${job.trade} match nearby`,
+        message: `${job.title} · ${formatRs(job.pay)}/${job.payType} · ${job.distance} km away`,
+        reason,
+        time: 'Just now',
+        read: false
+      };
+      state.alerts.unshift(newAlert);
+      saveState();
+
+      showToast(
+        newAlert.title,
+        newAlert.message,
+        'alert',
+        () => openJobModal(job.id)
+      );
+      return true;
+    }
+
+    function simulateNewAlert() {
+      const template = SIMULATED_POOL[state.simIndex % SIMULATED_POOL.length];
+      state.simIndex++;
+
+      // Ensure simulated job matches user's first selected trade if pool item doesn't match
+      const tradeToUse = state.preferences.skills.includes(template.trade)
+        ? template.trade
+        : (state.preferences.skills[0] || template.trade);
+      const payToUse = Math.max(template.pay, state.preferences.minPay);
+      const distToUse = Math.min(template.distance, state.preferences.maxDistance);
+
+      const newJob = {
+        id: 'j_sim_' + Date.now(),
+        title: template.title,
+        trade: tradeToUse,
+        pay: payToUse,
+        payType: template.payType,
+        location: template.location,
+        distance: distToUse,
+        timing: template.timing,
+        workers: template.workers,
+        urgent: template.urgent,
+        verified: template.verified,
+        employer: template.employer,
+        rating: template.rating,
+        postedMinutesAgo: 0,
+        description: template.description,
+        tags: ['Alert match'],
+        isUserPosted: false
+      };
+
+      state.jobs.unshift(newJob);
+
+      if (!state.available) {
+        saveState();
+        showToast('New job posted (alerts paused)', 'Resume availability in the header to receive instant alerts.', 'info');
+      } else {
+        const alerted = triggerAlertForJob(newJob);
+        if (!alerted) {
+          saveState();
+          showToast('New job added to feed', 'Add a skill in Alert Preferences to get notified automatically.', 'info');
+        }
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      renderHeaderAndNav();
+      renderFeed();
+      renderAlerts();
+      renderMyWork();
+      renderPostWork();
+      lucide.createIcons();
+    }
+
+    // Event bindings
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+    });
+    document.querySelectorAll('.subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeSubtab = btn.dataset.subtab;
+        saveState();
+        renderMyWork();
+        lucide.createIcons();
+      });
+    });
+
+    document.getElementById('header-bell-btn').addEventListener('click', () => switchTab('alerts'));
+
+    document.getElementById('availability-toggle').addEventListener('click', () => {
+      state.available = !state.available;
+      saveState();
+      showToast(
+        state.available ? 'You are now available' : 'Alerts paused',
+        state.available ? 'You will receive notifications for matching work.' : 'You can still browse jobs manually.',
+        state.available ? 'success' : 'info'
+      );
+      renderAll();
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderFeed();
+      lucide.createIcons({ root: document.getElementById('view-feed') });
+    });
+
+    document.getElementById('sort-select').addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderFeed();
+      lucide.createIcons({ root: document.getElementById('view-feed') });
+    });
+
+    document.getElementById('filter-match-btn').addEventListener('click', () => {
+      state.matchedOnly = !state.matchedOnly;
+      renderFeed();
+      lucide.createIcons({ root: document.getElementById('view-feed') });
+    });
+
+    document.getElementById('btn-simulate-alert').addEventListener('click', simulateNewAlert);
+    document.getElementById('btn-simulate-alert-2').addEventListener('click', simulateNewAlert);
+
+    document.getElementById('btn-mark-all-read').addEventListener('click', () => {
+      state.alerts.forEach(a => { a.read = true; });
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('pref-distance').addEventListener('input', (e) => {
+      state.preferences.maxDistance = Number(e.target.value);
+      saveState();
+      document.getElementById('pref-distance-val').textContent = `${state.preferences.maxDistance} km`;
+      renderFeed();
+      lucide.createIcons({ root: document.getElementById('view-feed') });
+    });
+
+    document.getElementById('pref-pay').addEventListener('input', (e) => {
+      state.preferences.minPay = Number(e.target.value);
+      saveState();
+      document.getElementById('pref-pay-val').textContent = formatRs(state.preferences.minPay);
+      renderFeed();
+      lucide.createIcons({ root: document.getElementById('view-feed') });
+    });
+
+    document.getElementById('post-job-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newJob = {
+        id: 'j_user_' + Date.now(),
+        title: document.getElementById('job-title').value.trim(),
+        trade: document.getElementById('job-trade').value,
+        location: document.getElementById('job-location').value.trim(),
+        pay: Number(document.getElementById('job-pay').value) || 0,
+        payType: document.getElementById('job-pay-type').value,
+        timing: document.getElementById('job-timing').value.trim(),
+        employer: document.getElementById('job-employer').value.trim() || 'Local Employer',
+        distance: Number(document.getElementById('job-distance').value) || 1,
+        workers: Number(document.getElementById('job-workers').value) || 1,
+        description: document.getElementById('job-desc').value.trim(),
+        urgent: document.getElementById('job-urgent').checked,
+        verified: true,
+        rating: 5.0,
+        postedMinutesAgo: 0,
+        isUserPosted: true
+      };
+
+      state.jobs.unshift(newJob);
+      const alerted = triggerAlertForJob(newJob);
+      saveState();
+      e.target.reset();
+      document.getElementById('job-pay').value = '1200';
+      document.getElementById('job-distance').value = '2.5';
+      document.getElementById('job-workers').value = '1';
+
+      if (!alerted) {
+        showToast('Work published!', 'Added to the feed. Adjust worker alert rules if you want it to match.', 'success');
+      }
+      renderAll();
+    });
+
+    // Close modal when clicking backdrop
+    document.getElementById('job-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'job-modal') {
+        e.target.classList.add('hidden');
+        e.target.classList.remove('flex');
+      }
+    });
+
+    // Init
+    renderAll();
+  </script>
+</body>
+</html>
+```
